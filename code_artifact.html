@@ -1,0 +1,1505 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>معمل الفيزياء العملي — محاكاة بسيطة وتفاعلية</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Inter:wght@400;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <style>
+    body {
+      font-family: 'Cairo', 'Inter', system-ui, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    .ltr {
+      direction: ltr;
+      unicode-bidi: isolate;
+      font-family: 'Inter', system-ui, sans-serif;
+    }
+    .panel {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 1rem;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    }
+    .btn-primary {
+      background: #2563eb;
+      color: #ffffff;
+      border-radius: 0.75rem;
+      font-weight: 700;
+      transition: background-color 0.15s ease, transform 0.1s ease;
+    }
+    .btn-primary:hover:not(:disabled) { background: #1d4ed8; }
+    .btn-primary:active:not(:disabled) { transform: scale(0.98); }
+    .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn-soft {
+      background: #f1f5f9;
+      color: #1e293b;
+      border: 1px solid #e2e8f0;
+      border-radius: 0.75rem;
+      font-weight: 700;
+      transition: background-color 0.15s ease;
+    }
+    .btn-soft:hover:not(:disabled) { background: #e2e8f0; }
+    .pill {
+      transition: all 0.15s ease;
+      border: 1px solid transparent;
+    }
+    .pill.active {
+      background: #0f172a;
+      color: #ffffff;
+    }
+    .pill:not(.active) {
+      background: #f1f5f9;
+      color: #475569;
+    }
+    .pill:not(.active):hover {
+      background: #e2e8f0;
+      color: #0f172a;
+    }
+    .subtab {
+      border-bottom: 2px solid transparent;
+      color: #64748b;
+      font-weight: 700;
+      transition: all 0.15s ease;
+    }
+    .subtab.active {
+      border-bottom-color: #2563eb;
+      color: #1d4ed8;
+    }
+    input[type="range"] { accent-color: #2563eb; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Minimal Clean Header -->
+  <header class="bg-white/95 backdrop-blur border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-6xl mx-auto px-4 py-2.5 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center font-extrabold text-base shrink-0">
+          Φ
+        </div>
+        <div class="truncate">
+          <h1 class="text-sm sm:text-base font-extrabold text-slate-900 truncate">معمل الفيزياء العملي</h1>
+          <p class="text-[11px] text-slate-500 truncate">8 تجارب تفاعلية بوحدات <span class="ltr font-semibold">CGS (g = 980)</span></p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="toggleFormulaBtn" class="btn-soft text-xs px-3 py-1.5">
+          القوانين
+        </button>
+      </div>
+    </div>
+
+    <!-- Clean Single-Line Experiment Pills -->
+    <div class="max-w-6xl mx-auto px-4 pb-2.5 flex gap-1.5 overflow-x-auto no-scrollbar" id="expTabs"></div>
+  </header>
+
+  <!-- Toast -->
+  <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 bg-slate-900 text-white text-xs font-bold px-4 py-2.5 rounded-xl shadow-lg"></div>
+
+  <!-- Formula Sheet Modal -->
+  <div id="formulaModal" class="hidden fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-2xl w-full max-h-[85vh] overflow-y-auto p-5 shadow-xl border border-slate-200">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3 mb-4">
+        <h2 class="text-base font-extrabold text-slate-900">ملخص قوانين التجارب (CGS)</h2>
+        <button id="closeFormulaModal" class="text-slate-400 hover:text-slate-900 font-bold text-lg px-2">✕</button>
+      </div>
+      <div id="formulaCheatList" class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs"></div>
+    </div>
+  </div>
+
+  <!-- Main Workspace -->
+  <main class="max-w-6xl mx-auto w-full px-4 py-4 flex-1 space-y-4">
+
+    <!-- Compact Experiment Header Card -->
+    <section class="panel p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div class="space-y-1">
+        <div class="flex items-center gap-2">
+          <span id="expBadge" class="text-[11px] font-bold px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-100">تجربة 1</span>
+          <h2 id="expTitle" class="text-base sm:text-lg font-extrabold text-slate-900"></h2>
+        </div>
+        <p id="expGoal" class="text-xs text-slate-500"></p>
+      </div>
+
+      <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+        <div class="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2 text-center">
+          <div id="expFormula" class="ltr font-extrabold text-blue-700 text-xs sm:text-sm"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Collapsible Simple Steps Guide -->
+    <details class="panel overflow-hidden group">
+      <summary class="px-4 py-2.5 text-xs font-bold text-slate-700 cursor-pointer flex items-center justify-between select-none hover:bg-slate-50">
+        <span>📋 خطوات التجربة السريعة (اضغط للفتح)</span>
+        <span class="text-slate-400 group-open:rotate-180 transition-transform">▾</span>
+      </summary>
+      <div id="expSteps" class="px-4 pb-3 pt-1 text-xs text-slate-600 border-t border-slate-100 space-y-1"></div>
+    </details>
+
+    <!-- Clean 2-Column Focused Layout -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+
+      <!-- Column 1: Simulation Apparatus + Controls (Primary Action Side) -->
+      <section class="lg:col-span-5 space-y-4">
+        <div class="panel p-4">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-extrabold text-slate-800">المحاكاة</span>
+            <span id="appStatusBadge" class="text-[11px] font-bold px-2 py-0.5 rounded-md bg-slate-100 text-slate-600">جاهز</span>
+          </div>
+
+          <div id="apparatusBox" class="bg-slate-50 border border-slate-100 rounded-xl flex items-center justify-center min-h-[290px] p-2 overflow-hidden"></div>
+
+          <div id="liveReadouts" class="grid grid-cols-3 gap-2 mt-3"></div>
+        </div>
+
+        <div class="panel p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-extrabold text-slate-800">التحكم وتسجيل القراءة</span>
+            <div class="flex gap-1.5">
+              <button id="loadPdfExampleBtn" class="btn-soft text-[11px] px-2.5 py-1">مثال المذكرة</button>
+              <button id="clearExpBtn" class="btn-soft text-[11px] px-2.5 py-1 text-rose-600 hover:bg-rose-50">مسح</button>
+            </div>
+          </div>
+
+          <div id="controlsArea" class="space-y-3"></div>
+        </div>
+      </section>
+
+      <!-- Column 2: Tabbed Results (Data Table / Graph / Solve) -->
+      <section class="lg:col-span-7 panel overflow-hidden">
+        <!-- Sub-tabs inside results card -->
+        <div class="flex border-b border-slate-200 px-2 pt-2 bg-slate-50/50">
+          <button data-subtab="data" class="subtab active flex-1 py-2.5 text-xs sm:text-sm text-center">
+            الجدول والرسم البياني
+          </button>
+          <button data-subtab="solve" class="subtab flex-1 py-2.5 text-xs sm:text-sm text-center">
+            الحساب وتأكيد الإجابة
+          </button>
+        </div>
+
+        <!-- Tab 1: Table + Graph -->
+        <div id="paneData" class="p-4 space-y-4">
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <h3 id="graphTitle" class="text-xs sm:text-sm font-extrabold text-slate-900"></h3>
+              <span id="tableCountBadge" class="text-[11px] font-bold text-slate-500">0 قراءة</span>
+            </div>
+            <div class="relative h-60 w-full">
+              <canvas id="expChart"></canvas>
+            </div>
+            <p id="graphHint" class="mt-2 text-[11px] text-slate-500 bg-slate-50 rounded-lg px-3 py-1.5 border border-slate-100"></p>
+          </div>
+
+          <div class="border-t border-slate-100 pt-3">
+            <div class="overflow-x-auto max-h-[220px] overflow-y-auto rounded-xl border border-slate-200">
+              <table class="w-full text-xs text-center">
+                <thead id="tableHead" class="bg-slate-50 text-slate-700 sticky top-0 border-b border-slate-200"></thead>
+                <tbody id="tableBody" class="divide-y divide-slate-100 bg-white"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 2: Solver & Verification -->
+        <div id="paneSolve" class="hidden p-5 space-y-4">
+          <div class="bg-blue-50/70 border border-blue-100 rounded-xl p-3.5 text-xs text-blue-900 space-y-1">
+            <div class="font-extrabold">المطلوب حسابه:</div>
+            <p id="solverPrompt" class="text-blue-800"></p>
+            <p id="solverSubFormula" class="ltr font-bold text-blue-950 pt-1"></p>
+          </div>
+
+          <div id="solverInputs" class="space-y-3"></div>
+
+          <div class="flex gap-2">
+            <button id="checkBtn" class="btn-primary flex-1 py-2.5 px-4 text-xs sm:text-sm">
+              تحقّق من إجابتي
+            </button>
+            <button id="revealBtn" class="btn-soft py-2.5 px-4 text-xs">
+              اكشف خطوات الحل
+            </button>
+          </div>
+
+          <div id="feedbackBox" class="hidden rounded-xl p-3.5 text-xs border space-y-1"></div>
+          <div id="solutionBox" class="hidden rounded-xl p-4 bg-slate-900 text-slate-100 text-xs space-y-1.5 leading-relaxed"></div>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+  <script>
+    const G_CGS = 980;
+
+    const EXPERIMENTS = [
+      {
+        id: 'spring',
+        num: 1,
+        short: 'المرونة',
+        title: 'تجربة المرونة (معامل ينج - زنبرك)',
+        goal: 'قياس معامل ينج للزنبرك بزيادة الكتلة وحساب الاستطالة ΔL.',
+        formula: 'm = (A · Y / g · L₀) · ΔL',
+        constantsNote: 'L₀ = 8 cm ، A = 0.78 cm² ، g = 980',
+        steps: [
+          'الطول الأصلي للزنبرك بدون كتل هو L₀ = 8 cm.',
+          'أضف كتل بالجرام (20, 40, 60, 80, 100) وسجّل كل قراءة.',
+          'احسب الاستطالة ΔL = L − L₀ ثم ارسم m مقابل ΔL.',
+          'احسب الميل Slope = m / ΔL ثم عوّض: Y = (Slope × 980 × 8) / 0.78.'
+        ],
+        graphTitle: 'الرسم البياني: الكتلة m مقابل الاستطالة ΔL',
+        graphSubtitle: 'Y = (Slope · g · L₀) / A',
+        xLabel: 'ΔL (cm)', yLabel: 'm (g)',
+        solverPrompt: 'احسب معامل المرونة Y بوحدة dyne/cm².',
+        unit: 'dyne/cm²'
+      },
+      {
+        id: 'viscosity',
+        num: 2,
+        short: 'اللزوجة',
+        title: 'معامل اللزوجة (طريقة ستوكس)',
+        goal: 'قياس سرعة سقوط 3 كرات معدنية داخل سائل لحساب η.',
+        formula: 'η = (2/9) · r² · g · (ρ₁ − ρ₂) / v',
+        constantsNote: 'L = 44.5 cm ، ρ₁ = 7.28 ، ρ₂ = 1.26',
+        steps: [
+          'اختر كل كرة معدنية واضغط "إسقاط الكرة" لقياس الزمن بين الشريطين.',
+          'تُحسب السرعة من v = L / t حيث L = 44.5 cm.',
+          'احسب معامل اللزوجة η لكل كرة بوحدة Poise ثم احسب المتوسط.'
+        ],
+        graphTitle: 'مقارنة معامل اللزوجة η (Poise) للكرات الثلاث',
+        graphSubtitle: 'η = (2/9) · r² · g · (ρ₁ − ρ₂) / v',
+        xLabel: 'الكرة', yLabel: 'η (Poise)',
+        solverPrompt: 'احسب متوسط معامل اللزوجة η للكرات الثلاث بوحدة Poise.',
+        unit: 'Poise'
+      },
+      {
+        id: 'drops',
+        num: 3,
+        short: 'قطرات التوتر',
+        title: 'التوتر السطحي (وزن القطرات)',
+        goal: 'تعيين التوتر السطحي للكيروسين بدلالة الماء باستخدام 20 قطرة.',
+        formula: 'm · g = π · r · T',
+        constantsNote: 'T_water = 71 dyne/cm ، الكأس فارغ = 22.6 g',
+        steps: [
+          'أنزل 20 قطرة ماء، اطرح وزن الكأس فارغ واقسم على 20 لتحصل على m_w.',
+          'احسب الثابت (π·r) = (m_w × 980) / 71.',
+          'أنزل 20 قطرة كيروسين واحسب كتلة القطرة m_k.',
+          'عوّض لحساب التوتر السطحي للكيروسين: T = (m_k × 980) / (π·r).'
+        ],
+        graphTitle: 'مقارنة التوتر السطحي للماء والكيروسين',
+        graphSubtitle: 'T = m · g / (π · r)',
+        xLabel: 'السائل', yLabel: 'T (dyne/cm)',
+        solverPrompt: 'احسب معامل التوتر السطحي للكيروسين بوحدة dyne/cm.',
+        unit: 'dyne/cm'
+      },
+      {
+        id: 'capillary',
+        num: 4,
+        short: 'الأنبوبة الشعرية',
+        title: 'التوتر السطحي (الأنبوبة الشعرية)',
+        goal: 'حساب التوتر السطحي للماء بقياس ارتفاعه داخل 3 أنابيب شعرية.',
+        formula: 'T = (L · r · g) / 2',
+        constantsNote: 'g = 980 cm/s² ، ρ_water = 1 g/cm³',
+        steps: [
+          'اغمر كل أنبوبة من الأنابيب الثلاث في الماء لقراءة الارتفاع L.',
+          'احسب T لكل أنبوبة من القانون T = (L · r · 980) / 2.',
+          'خذ المتوسط الحسابي للقيم الثلاث (T₁ + T₂ + T₃) / 3.'
+        ],
+        graphTitle: 'قيم التوتر السطحي T للأنابيب الثلاث',
+        graphSubtitle: 'T_ave = (T₁ + T₂ + T₃) / 3',
+        xLabel: 'الأنبوبة', yLabel: 'T (dyne/cm)',
+        solverPrompt: 'احسب متوسط معامل التوتر السطحي T_ave بوحدة dyne/cm.',
+        unit: 'dyne/cm'
+      },
+      {
+        id: 'pendulum',
+        num: 5,
+        short: 'البندول',
+        title: 'البندول البسيط (عجلة الجاذبية g)',
+        goal: 'تعيين عجلة الجاذبية g بقياس زمن 20 اهتزازة لأطوال خيط مختلفة.',
+        formula: 'T² = (4π² / g) · L',
+        constantsNote: 'T = t₂₀ / 20 ، g = 4π² / Slope',
+        steps: [
+          'اختر طول الخيط L ثم اضغط بدء أو "قياس سريع" لحساب زمن 20 اهتزازة.',
+          'اقسم الزمن على 20 لإيجاد T ثم ربّعه لإيجاد T².',
+          'كرّر لعدة أطوال، ثم احسب الميل Slope = T² / L.',
+          'احسب عجلة الجاذبية: g = 4π² / Slope (المتوقع ≈ 980 cm/s²).'
+        ],
+        graphTitle: 'الرسم البياني: مربع الزمن T² مقابل الطول L',
+        graphSubtitle: 'g = 4π² / Slope',
+        xLabel: 'L (cm)', yLabel: 'T² (s²)',
+        solverPrompt: 'احسب عجلة الجاذبية g بوحدة cm/s².',
+        unit: 'cm/s²'
+      },
+      {
+        id: 'cantilever',
+        num: 6,
+        short: 'قضيب ينج',
+        title: 'معامل ينج (قضيب مثبّت في طرف)',
+        goal: 'قياس انحناء قضيب مثبّت من طرف مع زيادة الكتلة المعلّقة.',
+        formula: 'Δx = (4 · m · g · L³) / (Y · b · d³)',
+        constantsNote: 'L = 25 cm ، b = 2 cm ، d = 0.38 cm',
+        steps: [
+          'أضف أثقالاً بالجرام (20 إلى 100 g) وسجّل مقدار الانحناء Δx.',
+          'احسب الميل من الخط المستقيم Slope = Δx / m.',
+          'عوّض في القانون: Y = (4 × 980 × 25³) / (2 × Slope × 0.38³).'
+        ],
+        graphTitle: 'الرسم البياني: الانحناء Δx مقابل الكتلة m',
+        graphSubtitle: 'Y = (4 · g · L³) / (b · Slope · d³)',
+        xLabel: 'm (g)', yLabel: 'Δx (cm)',
+        solverPrompt: 'احسب معامل ينج Y بوحدة dyne/cm².',
+        unit: 'dyne/cm²'
+      },
+      {
+        id: 'archimedes',
+        num: 7,
+        short: 'أرشميدس',
+        title: 'مبدأ أرشميدس (كثافة السائل)',
+        goal: 'تحقيق مبدأ أرشميدس وحساب كثافة السائل بغمر الأسطوانة تدريجياً.',
+        formula: 'f = ρ · g · V = W_air − W_liquid',
+        constantsNote: 'm_air = 89 g ، A = 15.2 cm² ، g = 980',
+        steps: [
+          'ارفع الرافعة لغمر الأسطوانة 1 cm في كل مرة وسجّل القراءة.',
+          'احسب الحجم المزاح V = A × h وقوة الطفو f = W_air − W_liquid.',
+          'احسب الميل Slope = f / V ثم اقسم على 980 لإيجاد الكثافة ρ.'
+        ],
+        graphTitle: 'الرسم البياني: قوة الطفو f مقابل الحجم V',
+        graphSubtitle: 'ρ = Slope / g',
+        xLabel: 'V (cm³)', yLabel: 'f (dyne)',
+        solverPrompt: 'احسب كثافة السائل ρ بوحدة g/cm³.',
+        unit: 'g/cm³'
+      },
+      {
+        id: 'seebeck',
+        num: 8,
+        short: 'سيبك',
+        title: 'التأثير الكهروحراري (معامل سيبك)',
+        goal: 'قياس فرق الجهد ΔV مع ارتفاع درجة الحرارة لتعيين معامل سيبك S.',
+        formula: 'ΔV = S · ΔT',
+        constantsNote: 'T₀ = 26 °C ، ΔT = T − T₀',
+        steps: [
+          'ابدأ عند درجة الحرارة الابتدائية T₀ = 26 °C.',
+          'ارفع درجة الحرارة وسجّل فرق الجهد ΔV من الفولتميتر.',
+          'احسب ΔT = T − 26 ثم ارسم ΔV مقابل ΔT.',
+          'الميل Slope = ΔV / ΔT هو معامل سيبك S مباشرة.'
+        ],
+        graphTitle: 'الرسم البياني: فرق الجهد ΔV مقابل ΔT',
+        graphSubtitle: 'S = Slope = ΔV / ΔT',
+        xLabel: 'ΔT (°C)', yLabel: 'ΔV (mV)',
+        solverPrompt: 'احسب معامل سيبك S بوحدة mV/°C.',
+        unit: 'mV/°C'
+      }
+    ];
+
+    const appState = {
+      activeId: 'spring',
+      activeSubTab: 'data',
+      chart: null,
+      animId: null,
+      spring: { L0: 8, A: 0.78, Y: 67042, mass: 0, rows: [] },
+      viscosity: { L: 44.5, rho1: 7.28, rho2: 1.26, selectedIdx: 0, dropping: false, dropProgress: 0, tLive: 0, rows: [], spheres: [
+        { r: 0.21, pdfT: 12.38, label: 'كرة 1' },
+        { r: 0.43, pdfT: 6.90, label: 'كرة 2' },
+        { r: 0.51, pdfT: 3.71, label: 'كرة 3' }
+      ]},
+      drops: { emptyBeaker: 22.6, tWater: 71, waterAdded: 0, keroAdded: 0, waterTotalM: 22.6, keroTotalM: 22.6 },
+      capillary: { tubes: [
+        { name: 'أنبوبة 1', r: 0.046, pdfL: 2.0, measured: false, L: 0, T: 0 },
+        { name: 'أنبوبة 2', r: 0.130, pdfL: 1.5, measured: false, L: 0, T: 0 },
+        { name: 'أنبوبة 3', r: 0.120, pdfL: 1.12, measured: false, L: 0, T: 0 }
+      ]},
+      pendulum: { L: 25, angle: 0.35, swings: 0, running: false, tLive: 0, gTrue: 980, rows: [] },
+      cantilever: { L: 25, b: 2.0, d: 0.38, mass: 0, yTrue: 4.293e10, rows: [] },
+      archimedes: { mAir: 89, diam: 4.4, A: 15.2, h: 0, rhoTrue: 0.75, rows: [] },
+      seebeck: { T0: 26, T: 26, sTrue: 0.0327, rows: [] }
+    };
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => el.classList.add('hidden'), 2200);
+    }
+
+    function stopAnimations() {
+      if (appState.animId) { cancelAnimationFrame(appState.animId); appState.animId = null; }
+      appState.viscosity.dropping = false;
+      appState.pendulum.running = false;
+    }
+
+    function linReg(pts) {
+      if (pts.length < 2) return null;
+      const n = pts.length;
+      let sx = 0, sy = 0, sxy = 0, sxx = 0;
+      for (const p of pts) { sx += p.x; sy += p.y; sxy += p.x * p.y; sxx += p.x * p.x; }
+      const d = n * sxx - sx * sx;
+      if (Math.abs(d) < 1e-12) return null;
+      const slope = (n * sxy - sx * sy) / d;
+      const intercept = (sy - slope * sx) / n;
+      return { slope, intercept };
+    }
+
+    function getExpMeta(id) { return EXPERIMENTS.find(e => e.id === id); }
+
+    function setSubTab(tab) {
+      appState.activeSubTab = tab;
+      document.querySelectorAll('.subtab').forEach(b => b.classList.toggle('active', b.dataset.subtab === tab));
+      document.getElementById('paneData').classList.toggle('hidden', tab !== 'data');
+      document.getElementById('paneSolve').classList.toggle('hidden', tab !== 'solve');
+      if (tab === 'data') renderChart();
+    }
+
+    function renderTabs() {
+      const box = document.getElementById('expTabs');
+      box.innerHTML = EXPERIMENTS.map(e => `
+        <button data-exp="${e.id}" class="pill ${e.id === appState.activeId ? 'active' : ''} shrink-0 px-3 py-1.5 rounded-full text-xs font-bold flex items-center gap-1.5">
+          <span class="opacity-70 text-[10px]">${e.num}.</span>
+          <span>${e.short}</span>
+        </button>
+      `).join('');
+      box.querySelectorAll('[data-exp]').forEach(btn => {
+        btn.addEventListener('click', () => switchExperiment(btn.dataset.exp));
+      });
+    }
+
+    function switchExperiment(id) {
+      stopAnimations();
+      appState.activeId = id;
+      document.getElementById('feedbackBox').classList.add('hidden');
+      document.getElementById('solutionBox').classList.add('hidden');
+      renderTabs();
+      const meta = getExpMeta(id);
+      document.getElementById('expBadge').textContent = `تجربة ${meta.num} من 8`;
+      document.getElementById('expTitle').textContent = meta.title;
+      document.getElementById('expGoal').textContent = meta.goal;
+      document.getElementById('expFormula').textContent = meta.formula;
+      document.getElementById('graphTitle').textContent = meta.graphTitle;
+      document.getElementById('solverPrompt').textContent = meta.solverPrompt;
+      document.getElementById('solverSubFormula').textContent = meta.graphSubtitle;
+      document.getElementById('appStatusBadge').textContent = 'جاهز';
+      document.getElementById('expSteps').innerHTML = meta.steps.map((s, i) => `<div><strong>${i + 1}.</strong> ${s}</div>`).join('');
+
+      renderControls();
+      renderApparatus();
+      renderTable();
+      renderSolverInputs();
+      renderChart();
+    }
+
+    function setMetrics(items) {
+      document.getElementById('liveReadouts').innerHTML = items.map(it => `
+        <div class="rounded-xl p-2 text-center border ${it.highlight ? 'bg-blue-50 border-blue-200' : 'bg-slate-50 border-slate-100'}">
+          <div class="text-[10px] font-bold ${it.highlight ? 'text-blue-700' : 'text-slate-500'}">${it.label}</div>
+          <div class="text-xs font-extrabold ltr ${it.highlight ? 'text-blue-900' : 'text-slate-900'} mt-0.5">${it.value}</div>
+        </div>
+      `).join('');
+    }
+
+    /* ================= CONTROLS ================= */
+    function renderControls() {
+      const id = appState.activeId;
+      const box = document.getElementById('controlsArea');
+
+      if (id === 'spring') {
+        const s = appState.spring;
+        box.innerHTML = `
+          <div class="flex items-center justify-between text-xs">
+            <span class="font-bold text-slate-700">الكتلة المعلّقة (<span class="ltr">m</span>)</span>
+            <span class="ltr font-extrabold text-blue-700" id="spMassTxt">${s.mass} g</span>
+          </div>
+          <input id="spMassSlider" type="range" min="0" max="100" step="20" value="${s.mass}" class="w-full" />
+          <div class="flex justify-between text-[10px] text-slate-400 ltr"><span>0</span><span>20</span><span>40</span><span>60</span><span>80</span><span>100g</span></div>
+          <button id="spRecordBtn" class="btn-primary w-full py-2.5 text-xs">+ سجّل القراءة الحالية</button>`;
+        document.getElementById('spMassSlider').addEventListener('input', e => {
+          s.mass = Number(e.target.value);
+          document.getElementById('spMassTxt').textContent = `${s.mass} g`;
+          renderApparatus();
+        });
+        document.getElementById('spRecordBtn').addEventListener('click', () => {
+          if (s.mass === 0) { showToast('أضف كتلة أولاً'); return; }
+          const dL = (s.mass * G_CGS * s.L0) / (s.A * s.Y);
+          const L = s.L0 + dL;
+          const idx = s.rows.findIndex(r => r.m === s.mass);
+          const row = { m: s.mass, L, dL };
+          if (idx >= 0) s.rows[idx] = row; else s.rows.push(row);
+          s.rows.sort((a, b) => a.m - b.m);
+          renderTable(); renderChart();
+          showToast(`تم تسجيل ${s.mass} g`);
+        });
+      }
+      else if (id === 'viscosity') {
+        const v = appState.viscosity;
+        box.innerHTML = `
+          <div class="grid grid-cols-3 gap-2">
+            ${v.spheres.map((sp, i) => `
+              <button data-sp="${i}" class="sp-pick px-2 py-2 rounded-xl text-xs font-bold border ${v.selectedIdx === i ? 'border-blue-600 bg-blue-50 text-blue-800' : 'border-slate-200 bg-white text-slate-700'}">
+                ${sp.label}<div class="ltr text-[10px] font-normal mt-0.5">r=${sp.r}</div>
+              </button>`).join('')}
+          </div>
+          <button id="dropSphereBtn" class="btn-primary w-full py-2.5 text-xs">إسقاط الكرة وحساب الزمن ⏱</button>`;
+        box.querySelectorAll('.sp-pick').forEach(btn => {
+          btn.addEventListener('click', () => {
+            if (v.dropping) return;
+            v.selectedIdx = Number(btn.dataset.sp);
+            v.dropProgress = 0; v.tLive = 0;
+            renderControls(); renderApparatus();
+          });
+        });
+        document.getElementById('dropSphereBtn').addEventListener('click', startSphereDrop);
+      }
+      else if (id === 'drops') {
+        box.innerHTML = `
+          <div class="grid grid-cols-2 gap-2">
+            <button id="dripWaterBtn" class="btn-primary py-2.5 text-xs">💧 20 قطرة ماء</button>
+            <button id="dripKeroBtn" class="btn-soft py-2.5 text-xs border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100">🧪 20 قطرة كيروسين</button>
+          </div>
+          <p class="text-[11px] text-slate-500 text-center">وزن الكأس فارغ = <span class="ltr font-bold">22.6 g</span></p>`;
+        document.getElementById('dripWaterBtn').addEventListener('click', () => {
+          appState.drops.waterAdded = 20; appState.drops.waterTotalM = 23.0;
+          renderApparatus(); renderTable(); renderChart();
+          showToast('كأس + 20 قطرة ماء = 23.0 g');
+        });
+        document.getElementById('dripKeroBtn').addEventListener('click', () => {
+          appState.drops.keroAdded = 20; appState.drops.keroTotalM = 22.7;
+          renderApparatus(); renderTable(); renderChart();
+          showToast('كأس + 20 قطرة كيروسين = 22.7 g');
+        });
+      }
+      else if (id === 'capillary') {
+        const c = appState.capillary;
+        box.innerHTML = `
+          <div class="grid grid-cols-3 gap-2">
+            ${c.tubes.map((t, i) => `
+              <button data-tube="${i}" class="tube-btn px-2 py-2.5 rounded-xl text-xs font-bold border ${t.measured ? 'border-emerald-500 bg-emerald-50 text-emerald-800' : 'border-blue-500 bg-blue-50 text-blue-800'}">
+                ${t.measured ? '✓ ' : ''}${t.name}
+                <div class="ltr text-[10px] font-normal mt-0.5">r=${t.r}</div>
+              </button>`).join('')}
+          </div>`;
+        box.querySelectorAll('.tube-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const t = c.tubes[Number(btn.dataset.tube)];
+            t.measured = true; t.L = t.pdfL; t.T = (t.L * t.r * G_CGS) / 2;
+            renderControls(); renderApparatus(); renderTable(); renderChart();
+            showToast(`${t.name}: L = ${t.L} cm`);
+          });
+        });
+      }
+      else if (id === 'pendulum') {
+        const p = appState.pendulum;
+        box.innerHTML = `
+          <div class="flex items-center justify-between text-xs">
+            <span class="font-bold text-slate-700">طول الخيط (<span class="ltr">L</span>)</span>
+            <span class="ltr font-extrabold text-blue-700" id="penLTxt">${p.L} cm</span>
+          </div>
+          <input id="penLSlider" type="range" min="15" max="55" step="1" value="${p.L}" class="w-full" />
+          <div class="flex gap-2">
+            <button id="penStartBtn" class="btn-primary flex-1 py-2.5 text-xs">${p.running ? 'إيقاف' : '▶ بدء 20 اهتزازة'}</button>
+            <button id="penMeasureInstantBtn" class="btn-soft px-3 py-2.5 text-xs">قياس سريع</button>
+          </div>`;
+        document.getElementById('penLSlider').addEventListener('input', e => {
+          p.L = Number(e.target.value);
+          document.getElementById('penLTxt').textContent = `${p.L} cm`;
+          renderApparatus();
+        });
+        document.getElementById('penStartBtn').addEventListener('click', togglePendulum);
+        document.getElementById('penMeasureInstantBtn').addEventListener('click', () => {
+          const T = 2 * Math.PI * Math.sqrt(p.L / p.gTrue);
+          const t20 = T * 20;
+          const idx = p.rows.findIndex(r => r.L === p.L);
+          const row = { L: p.L, t20, T, T2: T * T };
+          if (idx >= 0) p.rows[idx] = row; else p.rows.push(row);
+          p.rows.sort((a, b) => a.L - b.L);
+          renderTable(); renderChart();
+          showToast(`تم تسجيل L = ${p.L} cm`);
+        });
+      }
+      else if (id === 'cantilever') {
+        const c = appState.cantilever;
+        box.innerHTML = `
+          <div class="flex items-center justify-between text-xs">
+            <span class="font-bold text-slate-700">الثقل المعلّق (<span class="ltr">m</span>)</span>
+            <span class="ltr font-extrabold text-blue-700" id="canMassTxt">${c.mass} g</span>
+          </div>
+          <input id="canMassSlider" type="range" min="0" max="100" step="20" value="${c.mass}" class="w-full" />
+          <button id="canRecordBtn" class="btn-primary w-full py-2.5 text-xs">+ سجّل الانحناء Δx</button>`;
+        document.getElementById('canMassSlider').addEventListener('input', e => {
+          c.mass = Number(e.target.value);
+          document.getElementById('canMassTxt').textContent = `${c.mass} g`;
+          renderApparatus();
+        });
+        document.getElementById('canRecordBtn').addEventListener('click', () => {
+          if (c.mass === 0) { showToast('أضف ثقلاً أولاً'); return; }
+          const x = (4 * c.mass * G_CGS * Math.pow(c.L, 3)) / (c.yTrue * c.b * Math.pow(c.d, 3));
+          const idx = c.rows.findIndex(r => r.m === c.mass);
+          const row = { m: c.mass, x };
+          if (idx >= 0) c.rows[idx] = row; else c.rows.push(row);
+          c.rows.sort((a, b) => a.m - b.m);
+          renderTable(); renderChart();
+          showToast(`تم تسجيل ${c.mass} g`);
+        });
+      }
+      else if (id === 'archimedes') {
+        const a = appState.archimedes;
+        box.innerHTML = `
+          <div class="flex items-center justify-between text-xs">
+            <span class="font-bold text-slate-700">عمق الغمر (<span class="ltr">h</span>)</span>
+            <span class="ltr font-extrabold text-blue-700" id="arcHTxt">${a.h} cm</span>
+          </div>
+          <input id="arcHSlider" type="range" min="0" max="5" step="1" value="${a.h}" class="w-full" />
+          <button id="arcRecordBtn" class="btn-primary w-full py-2.5 text-xs">+ سجّل قوة الطفو f</button>`;
+        document.getElementById('arcHSlider').addEventListener('input', e => {
+          a.h = Number(e.target.value);
+          document.getElementById('arcHTxt').textContent = `${a.h} cm`;
+          renderApparatus();
+        });
+        document.getElementById('arcRecordBtn').addEventListener('click', () => {
+          if (a.h === 0) { showToast('اغمر الأسطوانة أولاً'); return; }
+          const V = a.A * a.h;
+          const f = a.rhoTrue * G_CGS * V;
+          const wLiq = a.mAir * G_CGS - f;
+          const mLiq = wLiq / G_CGS;
+          const idx = a.rows.findIndex(r => r.h === a.h);
+          const row = { h: a.h, V, mLiq, wLiq, f };
+          if (idx >= 0) a.rows[idx] = row; else a.rows.push(row);
+          a.rows.sort((a2, b2) => a2.h - b2.h);
+          renderTable(); renderChart();
+          showToast(`تم تسجيل h = ${a.h} cm`);
+        });
+      }
+      else if (id === 'seebeck') {
+        const sb = appState.seebeck;
+        box.innerHTML = `
+          <div class="flex items-center justify-between text-xs">
+            <span class="font-bold text-slate-700">درجة الحرارة (<span class="ltr">T</span>)</span>
+            <span class="ltr font-extrabold text-rose-600" id="sbTTxt">${sb.T.toFixed(1)} °C</span>
+          </div>
+          <input id="sbTSlider" type="range" min="26" max="50" step="0.5" value="${sb.T}" class="w-full" />
+          <button id="sbRecordBtn" class="btn-primary w-full py-2.5 text-xs">+ سجّل القراءة (ΔV , ΔT)</button>`;
+        document.getElementById('sbTSlider').addEventListener('input', e => {
+          sb.T = Number(e.target.value);
+          document.getElementById('sbTTxt').textContent = `${sb.T.toFixed(1)} °C`;
+          renderApparatus();
+        });
+        document.getElementById('sbRecordBtn').addEventListener('click', () => {
+          const dT = sb.T - sb.T0;
+          const dV = Math.max(0.05, sb.sTrue * dT);
+          const idx = sb.rows.findIndex(r => Math.abs(r.T - sb.T) < 0.01);
+          const row = { T: sb.T, dT, dV };
+          if (idx >= 0) sb.rows[idx] = row; else sb.rows.push(row);
+          sb.rows.sort((a, b) => a.T - b.T);
+          renderTable(); renderChart();
+          showToast(`تم تسجيل T = ${sb.T.toFixed(1)} °C`);
+        });
+      }
+    }
+
+    /* ================= APPARATUS SVG (REALISTIC LAB EQUIPMENT) ================= */
+    const REAL_DEFS = `
+      <defs>
+        <linearGradient id="benchGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#cbd5e1"/><stop offset="18%" stop-color="#94a3b8"/><stop offset="100%" stop-color="#475569"/>
+        </linearGradient>
+        <linearGradient id="steelH" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stop-color="#334155"/><stop offset="28%" stop-color="#cbd5e1"/><stop offset="48%" stop-color="#f8fafc"/><stop offset="72%" stop-color="#94a3b8"/><stop offset="100%" stop-color="#1e293b"/>
+        </linearGradient>
+        <linearGradient id="steelV" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#1e293b"/><stop offset="30%" stop-color="#cbd5e1"/><stop offset="55%" stop-color="#f1f5f9"/><stop offset="100%" stop-color="#334155"/>
+        </linearGradient>
+        <linearGradient id="ironDark" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#475569"/><stop offset="50%" stop-color="#1e293b"/><stop offset="100%" stop-color="#0f172a"/>
+        </linearGradient>
+        <linearGradient id="brass3d" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stop-color="#78350f"/><stop offset="25%" stop-color="#d97706"/><stop offset="48%" stop-color="#fde68a"/><stop offset="72%" stop-color="#b45309"/><stop offset="100%" stop-color="#451a03"/>
+        </linearGradient>
+        <radialGradient id="brassBall" cx="34%" cy="30%" r="68%">
+          <stop offset="0%" stop-color="#fef9c3"/><stop offset="28%" stop-color="#f59e0b"/><stop offset="70%" stop-color="#b45309"/><stop offset="100%" stop-color="#451a03"/>
+        </radialGradient>
+        <radialGradient id="chromeBall" cx="32%" cy="28%" r="70%">
+          <stop offset="0%" stop-color="#ffffff"/><stop offset="22%" stop-color="#cbd5e1"/><stop offset="60%" stop-color="#475569"/><stop offset="100%" stop-color="#0f172a"/>
+        </radialGradient>
+        <linearGradient id="waterGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#7dd3fc" stop-opacity="0.72"/><stop offset="100%" stop-color="#0284c7" stop-opacity="0.58"/>
+        </linearGradient>
+        <linearGradient id="hotWaterGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#fda4af" stop-opacity="0.62"/><stop offset="100%" stop-color="#e11d48" stop-opacity="0.45"/>
+        </linearGradient>
+        <linearGradient id="glycerinGrad" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stop-color="#b45309" stop-opacity="0.75"/><stop offset="28%" stop-color="#fde68a" stop-opacity="0.78"/><stop offset="55%" stop-color="#f59e0b" stop-opacity="0.68"/><stop offset="100%" stop-color="#92400e" stop-opacity="0.80"/>
+        </linearGradient>
+        <linearGradient id="keroGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#fef08a" stop-opacity="0.75"/><stop offset="100%" stop-color="#ca8a04" stop-opacity="0.65"/>
+        </linearGradient>
+        <linearGradient id="glassSheen" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stop-color="#ffffff" stop-opacity="0.55"/><stop offset="18%" stop-color="#ffffff" stop-opacity="0.08"/><stop offset="82%" stop-color="#94a3b8" stop-opacity="0.08"/><stop offset="100%" stop-color="#ffffff" stop-opacity="0.42"/>
+        </linearGradient>
+        <linearGradient id="woodRuler" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stop-color="#fde68a"/><stop offset="60%" stop-color="#fcd34d"/><stop offset="100%" stop-color="#d97706"/>
+        </linearGradient>
+        <linearGradient id="heaterGlow" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#ef4444"/><stop offset="100%" stop-color="#991b1b"/>
+        </linearGradient>
+        <filter id="dropShadow" x="-20%" y="-20%" width="140%" height="140%">
+          <feDropShadow dx="0" dy="2" stdDeviation="2.2" flood-color="#0f172a" flood-opacity="0.22"/>
+        </filter>
+      </defs>`;
+
+    function benchSvg() {
+      return `
+        <rect x="0" y="256" width="300" height="24" fill="url(#benchGrad)"/>
+        <line x1="0" y1="256" x2="300" y2="256" stroke="#f8fafc" stroke-width="1" opacity="0.6"/>`;
+    }
+
+    function rulerTicksSvg(x, yStart, yEnd, step, labelStep) {
+      let out = '';
+      let n = 0;
+      for (let y = yStart; y <= yEnd; y += step) {
+        const major = n % labelStep === 0;
+        out += `<line x1="${x}" y1="${y}" x2="${x + (major ? 10 : 5)}" y2="${y}" stroke="#451a03" stroke-width="${major ? 1.1 : 0.7}"/>`;
+        if (major) {
+          out += `<text x="${x + 12}" y="${y + 2.8}" font-size="7.5" font-weight="700" fill="#451a03">${n / labelStep}</text>`;
+        }
+        n++;
+      }
+      return out;
+    }
+
+    function renderApparatus() {
+      const id = appState.activeId;
+      const box = document.getElementById('apparatusBox');
+
+      if (id === 'spring') {
+        const s = appState.spring;
+        const dL = (s.mass * G_CGS * s.L0) / (s.A * s.Y);
+        const stretchPx = Math.min(92, dL * 6.2);
+        const coils = 10;
+        const yTop = 52;
+        const springBottom = 106 + stretchPx;
+        const step = (springBottom - yTop) / coils;
+        let backCoils = '';
+        let frontCoils = '';
+        for (let i = 0; i < coils; i++) {
+          const y1 = yTop + i * step;
+          const y2 = y1 + step * 0.5;
+          const y3 = y1 + step;
+          backCoils += `<path d="M138,${y1} Q156,${y2} 138,${y3}" fill="none" stroke="#334155" stroke-width="3.2" stroke-linecap="round"/>`;
+          frontCoils += `<path d="M138,${y1} Q120,${y2} 138,${y3}" fill="none" stroke="url(#steelV)" stroke-width="3.2" stroke-linecap="round"/>`;
+        }
+        const nDiscs = Math.round(s.mass / 20);
+        let discs = '';
+        for (let i = 0; i < nDiscs; i++) {
+          const dy = springBottom + 36 - i * 6.5;
+          discs += `<rect x="117" y="${dy}" width="42" height="5.5" rx="2" fill="url(#brass3d)" stroke="#451a03" stroke-width="0.6"/>`;
+        }
+        box.innerHTML = `
+          <svg viewBox="0 0 300 280" class="w-full h-full max-w-[300px] max-h-[280px]">
+            ${REAL_DEFS}${benchSvg()}
+            <!-- Cast iron retort stand -->
+            <ellipse cx="72" cy="256" rx="42" ry="5" fill="#0f172a" opacity="0.25"/>
+            <rect x="34" y="246" width="76" height="10" rx="3" fill="url(#ironDark)" filter="url(#dropShadow)"/>
+            <rect x="64" y="24" width="8" height="224" fill="url(#steelH)"/>
+            <!-- Bosshead & top arm -->
+            <rect x="59" y="34" width="18" height="14" rx="2" fill="url(#ironDark)"/>
+            <rect x="74" y="37" width="74" height="7" rx="2" fill="url(#steelV)"/>
+            <rect x="132" y="34" width="12" height="18" rx="2" fill="url(#ironDark)"/>
+            <!-- Wooden Meter Ruler -->
+            <rect x="208" y="42" width="28" height="214" rx="2" fill="url(#woodRuler)" stroke="#b45309" stroke-width="1" filter="url(#dropShadow)"/>
+            ${rulerTicksSvg(208, 52, 244, 5, 4)}
+            <!-- Reference L0 line -->
+            <line x1="158" y1="106" x2="208" y2="106" stroke="#64748b" stroke-width="1" stroke-dasharray="3 3"/>
+            <text x="204" y="102" text-anchor="end" font-size="8" font-weight="700" fill="#475569">L₀=${s.L0}cm</text>
+            <!-- 3D Helical Spring -->
+            <g filter="url(#dropShadow)">${backCoils}${frontCoils}</g>
+            <!-- Red Pointer Needle -->
+            <line x1="138" y1="${springBottom}" x2="205" y2="${springBottom}" stroke="#dc2626" stroke-width="1.8"/>
+            <polygon points="208,${springBottom} 199,${springBottom-3.5} 199,${springBottom+3.5}" fill="#b91c1c"/>
+            <!-- Hanger & Brass Slotted Masses -->
+            <line x1="138" y1="${springBottom}" x2="138" y2="${springBottom + 44}" stroke="#334155" stroke-width="2.2"/>
+            <rect x="113" y="${springBottom + 42}" width="50" height="5" rx="2" fill="url(#ironDark)"/>
+            <g filter="url(#dropShadow)">${discs}</g>
+            <text x="138" y="${springBottom + 60}" text-anchor="middle" font-size="10" font-weight="800" fill="#1e293b">${s.mass} g</text>
+          </svg>`;
+        setMetrics([
+          { label: 'm', value: `${s.mass} g` },
+          { label: 'L', value: `${(s.L0 + dL).toFixed(2)} cm` },
+          { label: 'ΔL', value: `${dL.toFixed(2)} cm`, highlight: true }
+        ]);
+      }
+
+      else if (id === 'viscosity') {
+        const v = appState.viscosity;
+        const sp = v.spheres[v.selectedIdx];
+        const yBall = 46 + v.dropProgress * 184;
+        const rPx = 5.5 + sp.r * 13;
+        box.innerHTML = `
+          <svg viewBox="0 0 300 280" class="w-full h-full max-w-[300px] max-h-[280px]">
+            ${REAL_DEFS}${benchSvg()}
+            <!-- Shadow under cylinder -->
+            <ellipse cx="145" cy="256" rx="52" ry="6" fill="#0f172a" opacity="0.28"/>
+            <!-- Flared glass base -->
+            <path d="M98,246 L192,246 L198,255 L92,255 Z" fill="#cbd5e1" stroke="#475569" stroke-width="1.2"/>
+            <!-- Tall Glass Cylinder Body -->
+            <rect x="108" y="22" width="74" height="226" rx="4" fill="#fff" stroke="#475569" stroke-width="2"/>
+            <!-- Amber Glycerin Liquid -->
+            <rect x="110" y="42" width="70" height="204" fill="url(#glycerinGrad)"/>
+            <!-- Meniscus -->
+            <ellipse cx="145" cy="42" rx="35" ry="4" fill="#fef3c7" stroke="#d97706" stroke-width="1"/>
+            <!-- Subtle Rising Bubbles -->
+            <circle cx="122" cy="180" r="2.2" fill="#fff" opacity="0.55"/>
+            <circle cx="164" cy="135" r="1.6" fill="#fff" opacity="0.5"/>
+            <circle cx="158" cy="210" r="2.5" fill="#fff" opacity="0.45"/>
+            <!-- Falling Chrome Steel Sphere -->
+            <circle cx="145" cy="${yBall}" r="${rPx}" fill="url(#chromeBall)" filter="url(#dropShadow)"/>
+            <!-- Glass vertical reflection stripe -->
+            <rect x="110" y="22" width="70" height="226" fill="url(#glassSheen)"/>
+            <rect x="116" y="26" width="6" height="216" rx="3" fill="#fff" opacity="0.35"/>
+            <!-- Graduations on cylinder -->
+            ${[60,90,120,150,180,210].map(y => `<line x1="170" y1="${y}" x2="179" y2="${y}" stroke="#78350f" stroke-width="0.9" opacity="0.6"/>`).join('')}
+            <!-- Rubber O-ring Band 1 (Start) -->
+            <rect x="105" y="76" width="80" height="5.5" rx="2.5" fill="url(#ironDark)" filter="url(#dropShadow)"/>
+            <text x="98" y="81" text-anchor="end" font-size="8.5" font-weight="800" fill="#0f172a">بداية</text>
+            <!-- Rubber O-ring Band 2 (End) -->
+            <rect x="105" y="216" width="80" height="5.5" rx="2.5" fill="url(#ironDark)" filter="url(#dropShadow)"/>
+            <text x="98" y="221" text-anchor="end" font-size="8.5" font-weight="800" fill="#0f172a">نهاية</text>
+            <!-- Distance Measurement Line -->
+            <line x1="205" y1="79" x2="205" y2="219" stroke="#2563eb" stroke-width="1.5"/>
+            <line x1="199" y1="79" x2="211" y2="79" stroke="#2563eb" stroke-width="1.5"/>
+            <line x1="199" y1="219" x2="211" y2="219" stroke="#2563eb" stroke-width="1.5"/>
+            <text x="216" y="148" font-size="9.5" font-weight="800" fill="#1d4ed8">L = 44.5</text>
+            <text x="216" y="160" font-size="8.5" font-weight="700" fill="#3b82f6">cm</text>
+            <!-- Top glass rim ellipse -->
+            <ellipse cx="145" cy="22" rx="37" ry="4" fill="#f8fafc" stroke="#475569" stroke-width="1.6"/>
+          </svg>`;
+        setMetrics([
+          { label: 'r', value: `${sp.r} cm` },
+          { label: 't', value: `${v.tLive.toFixed(2)} s`, highlight: true },
+          { label: 'L', value: `${v.L} cm` }
+        ]);
+      }
+
+      else if (id === 'drops') {
+        const d = appState.drops;
+        box.innerHTML = `
+          <svg viewBox="0 0 300 280" class="w-full h-full max-w-[300px] max-h-[280px]">
+            ${REAL_DEFS}${benchSvg()}
+            <!-- Dual Burette Stand -->
+            <rect x="146" y="20" width="8" height="236" fill="url(#steelH)"/>
+            <rect x="64" y="34" width="172" height="6" rx="2" fill="url(#steelV)"/>
+            <!-- Left Burette (Water) -->
+            <rect x="70" y="16" width="22" height="118" rx="2" fill="#fff" stroke="#475569" stroke-width="1.6"/>
+            <rect x="72" y="34" width="18" height="98" fill="url(#waterGrad)"/>
+            <rect x="72" y="16" width="18" height="118" fill="url(#glassSheen)"/>
+            <!-- Stopcock valve -->
+            <rect x="66" y="134" width="30" height="7" rx="3" fill="#0284c7"/>
+            <circle cx="81" cy="137.5" r="5" fill="#0369a1"/>
+            <polygon points="77,141 85,141 82,162 80,162" fill="#cbd5e1" stroke="#475569" stroke-width="1"/>
+            ${d.waterAdded ? `<path d="M81,164 C84,170 86,174 81,176 C76,174 78,170 81,164 Z" fill="#0ea5e9" filter="url(#dropShadow)"/>` : ''}
+            <text x="81" y="12" text-anchor="middle" font-size="9.5" font-weight="800" fill="#0369a1">ماء</text>
+            <!-- Right Burette (Kerosene) -->
+            <rect x="208" y="16" width="22" height="118" rx="2" fill="#fff" stroke="#475569" stroke-width="1.6"/>
+            <rect x="210" y="34" width="18" height="98" fill="url(#keroGrad)"/>
+            <rect x="210" y="16" width="18" height="118" fill="url(#glassSheen)"/>
+            <rect x="204" y="134" width="30" height="7" rx="3" fill="#ca8a04"/>
+            <circle cx="219" cy="137.5" r="5" fill="#a16207"/>
+            <polygon points="215,141 223,141 220,162 218,162" fill="#cbd5e1" stroke="#475569" stroke-width="1"/>
+            ${d.keroAdded ? `<path d="M219,164 C222,170 224,174 219,176 C214,174 216,170 219,164 Z" fill="#eab308" filter="url(#dropShadow)"/>` : ''}
+            <text x="219" y="12" text-anchor="middle" font-size="9.5" font-weight="800" fill="#a16207">كيروسين</text>
+            <!-- Left Digital Balance + Beaker -->
+            <g filter="url(#dropShadow)">
+              <rect x="34" y="218" width="94" height="38" rx="6" fill="url(#ironDark)"/>
+              <rect x="44" y="226" width="74" height="20" rx="3" fill="#0f172a"/>
+              <text x="81" y="240" text-anchor="middle" font-size="11.5" font-weight="800" fill="#38bdf8">${d.waterTotalM.toFixed(1)} g</text>
+              <rect x="48" y="212" width="66" height="6" rx="2" fill="url(#steelV)"/>
+              <rect x="55" y="176" width="52" height="36" rx="3" fill="#fff" stroke="#475569" stroke-width="1.4"/>
+              <rect x="57" y="${d.waterAdded ? 192 : 208}" width="48" height="${d.waterAdded ? 19 : 3}" fill="url(#waterGrad)"/>
+              <rect x="57" y="176" width="48" height="36" fill="url(#glassSheen)"/>
+            </g>
+            <!-- Right Digital Balance + Beaker -->
+            <g filter="url(#dropShadow)">
+              <rect x="172" y="218" width="94" height="38" rx="6" fill="url(#ironDark)"/>
+              <rect x="182" y="226" width="74" height="20" rx="3" fill="#0f172a"/>
+              <text x="219" y="240" text-anchor="middle" font-size="11.5" font-weight="800" fill="#facc15">${d.keroTotalM.toFixed(1)} g</text>
+              <rect x="186" y="212" width="66" height="6" rx="2" fill="url(#steelV)"/>
+              <rect x="193" y="176" width="52" height="36" rx="3" fill="#fff" stroke="#475569" stroke-width="1.4"/>
+              <rect x="195" y="${d.keroAdded ? 194 : 208}" width="48" height="${d.keroAdded ? 17 : 3}" fill="url(#keroGrad)"/>
+              <rect x="195" y="176" width="48" height="36" fill="url(#glassSheen)"/>
+            </g>
+          </svg>`;
+        setMetrics([
+          { label: 'الفارغ', value: `${d.emptyBeaker} g` },
+          { label: 'ماء', value: `${d.waterTotalM.toFixed(1)} g`, highlight: true },
+          { label: 'كيروسين', value: `${d.keroTotalM.toFixed(1)} g` }
+        ]);
+      }
+
+      else if (id === 'capillary') {
+        const c = appState.capillary;
+        const h1 = c.tubes[0].measured ? c.tubes[0].L * 38 : 0;
+        const h2 = c.tubes[1].measured ? c.tubes[1].L * 38 : 0;
+        const h3 = c.tubes[2].measured ? c.tubes[2].L * 38 : 0;
+        box.innerHTML = `
+          <svg viewBox="0 0 300 280" class="w-full h-full max-w-[300px] max-h-[280px]">
+            ${REAL_DEFS}${benchSvg()}
+            <!-- Wide Borosilicate Glass Beaker -->
+            <ellipse cx="150" cy="256" rx="88" ry="6" fill="#0f172a" opacity="0.22"/>
+            <rect x="64" y="160" width="172" height="94" rx="5" fill="#fff" stroke="#475569" stroke-width="2" filter="url(#dropShadow)"/>
+            <rect x="67" y="190" width="166" height="62" fill="url(#waterGrad)"/>
+            <ellipse cx="150" cy="190" rx="83" ry="4" fill="#bae6fd" stroke="#0284c7" stroke-width="1"/>
+            <!-- Top wooden clamp holding capillary tubes -->
+            <rect x="54" y="42" width="192" height="12" rx="3" fill="url(#ironDark)" filter="url(#dropShadow)"/>
+            <!-- Tube 1 (Narrowest) -->
+            <rect x="94" y="32" width="9" height="196" fill="#fff" stroke="#334155" stroke-width="1.3"/>
+            <rect x="95.3" y="${190 - h1}" width="6.4" height="${h1 + 37}" fill="#0ea5e9" opacity="0.88"/>
+            <text x="98.5" y="25" text-anchor="middle" font-size="8.5" font-weight="800" fill="#0f172a">1</text>
+            <!-- Tube 2 (Widest) -->
+            <rect x="141" y="32" width="18" height="196" fill="#fff" stroke="#334155" stroke-width="1.3"/>
+            <rect x="142.5" y="${190 - h2}" width="15" height="${h2 + 37}" fill="#0ea5e9" opacity="0.85"/>
+            <text x="150" y="25" text-anchor="middle" font-size="8.5" font-weight="800" fill="#0f172a">2</text>
+            <!-- Tube 3 (Medium) -->
+            <rect x="194" y="32" width="15" height="196" fill="#fff" stroke="#334155" stroke-width="1.3"/>
+            <rect x="195.5" y="${190 - h3}" width="12" height="${h3 + 37}" fill="#0ea5e9" opacity="0.86"/>
+            <text x="201.5" y="25" text-anchor="middle" font-size="8.5" font-weight="800" fill="#0f172a">3</text>
+            <!-- Beaker front glass reflection -->
+            <rect x="67" y="160" width="166" height="92" fill="url(#glassSheen)"/>
+            <rect x="74" y="166" width="10" height="80" rx="4" fill="#fff" opacity="0.3"/>
+            ${c.tubes[0].measured ? `<text x="88" y="${188 - h1}" text-anchor="end" font-size="8" font-weight="800" fill="#0369a1">L₁=${c.tubes[0].L}</text>` : ''}
+            ${c.tubes[1].measured ? `<text x="150" y="${184 - h2}" text-anchor="middle" font-size="8" font-weight="800" fill="#0369a1">L₂=${c.tubes[1].L}</text>` : ''}
+            ${c.tubes[2].measured ? `<text x="216" y="${188 - h3}" text-anchor="start" font-size="8" font-weight="800" fill="#0369a1">L₃=${c.tubes[2].L}</text>` : ''}
+          </svg>`;
+        setMetrics([
+          { label: 'L₁', value: c.tubes[0].measured ? `${c.tubes[0].L} cm` : '—' },
+          { label: 'L₂', value: c.tubes[1].measured ? `${c.tubes[1].L} cm` : '—' },
+          { label: 'L₃', value: c.tubes[2].measured ? `${c.tubes[2].L} cm` : '—' }
+        ]);
+      }
+
+      else if (id === 'pendulum') {
+        const p = appState.pendulum;
+        const pxL = 56 + p.L * 2.55;
+        const bx = 152 + Math.sin(p.angle) * pxL;
+        const by = 42 + Math.cos(p.angle) * pxL;
+        box.innerHTML = `
+          <svg viewBox="0 0 300 280" class="w-full h-full max-w-[300px] max-h-[280px]">
+            ${REAL_DEFS}${benchSvg()}
+            <!-- Retort Stand -->
+            <ellipse cx="66" cy="256" rx="38" ry="5" fill="#0f172a" opacity="0.25"/>
+            <rect x="30" y="246" width="72" height="10" rx="3" fill="url(#ironDark)" filter="url(#dropShadow)"/>
+            <rect x="54" y="24" width="8" height="224" fill="url(#steelH)"/>
+            <rect x="49" y="34" width="18" height="13" rx="2" fill="url(#ironDark)"/>
+            <rect x="64" y="37" width="96" height="7" rx="2" fill="url(#steelV)"/>
+            <!-- Pivot chuck -->
+            <rect x="147" y="34" width="10" height="12" rx="2" fill="url(#ironDark)"/>
+            <!-- Arc swing guide -->
+            <path d="M${152 - Math.sin(0.4)*pxL},${42 + Math.cos(0.4)*pxL} A${pxL},${pxL} 0 0 0 ${152 + Math.sin(0.4)*pxL},${42 + Math.cos(0.4)*pxL}" fill="none" stroke="#94a3b8" stroke-width="1" stroke-dasharray="4 3"/>
+            <line x1="152" y1="42" x2="152" y2="${42 + pxL + 10}" stroke="#cbd5e1" stroke-dasharray="3 3"/>
+            <!-- Braided string -->
+            <line x1="152" y1="42" x2="${bx}" y2="${by}" stroke="#1e293b" stroke-width="1.8"/>
+            <!-- Heavy 3D Brass Bob -->
+            <ellipse cx="${bx}" cy="256" rx="14" ry="3.5" fill="#0f172a" opacity="0.18"/>
+            <circle cx="${bx}" cy="${by}" r="15" fill="url(#brassBall)" filter="url(#dropShadow)"/>
+            <circle cx="${bx}" cy="${by - 15}" r="2.5" fill="#78350f"/>
+            <!-- Digital Stopwatch Badge -->
+            <g transform="translate(222, 22)" filter="url(#dropShadow)">
+              <rect width="64" height="44" rx="8" fill="url(#ironDark)"/>
+              <rect x="6" y="7" width="52" height="22" rx="3" fill="#0f172a"/>
+              <text x="32" y="22" text-anchor="middle" font-size="11" font-weight="800" fill="#38bdf8">${p.tLive.toFixed(1)}s</text>
+              <text x="32" y="38" text-anchor="middle" font-size="7.5" font-weight="700" fill="#cbd5e1">${p.swings} / 20</text>
+            </g>
+          </svg>`;
+        setMetrics([
+          { label: 'L', value: `${p.L} cm` },
+          { label: 'الاهتزازات', value: `${p.swings}/20`, highlight: true },
+          { label: 't', value: `${p.tLive.toFixed(2)} s` }
+        ]);
+      }
+
+      else if (id === 'cantilever') {
+        const c = appState.cantilever;
+        const x = (4 * c.mass * G_CGS * Math.pow(c.L, 3)) / (c.yTrue * c.b * Math.pow(c.d, 3));
+        const bendPx = Math.min(68, x * 48);
+        const nDiscs = Math.round(c.mass / 20);
+        let discs = '';
+        for (let i = 0; i < nDiscs; i++) {
+          discs += `<rect x="206" y="${156 + bendPx - i * 5.8}" width="36" height="5" rx="1.8" fill="url(#brass3d)" stroke="#451a03" stroke-width="0.5"/>`;
+        }
+        box.innerHTML = `
+          <svg viewBox="0 0 300 280" class="w-full h-full max-w-[300px] max-h-[280px]">
+            ${REAL_DEFS}${benchSvg()}
+            <!-- Heavy Fixed Table Pillar -->
+            <rect x="20" y="96" width="44" height="160" rx="4" fill="url(#ironDark)" filter="url(#dropShadow)"/>
+            <rect x="16" y="102" width="56" height="28" rx="3" fill="url(#steelV)" stroke="#334155" stroke-width="1"/>
+            <!-- Side vertical millimeter scale -->
+            <rect x="256" y="88" width="22" height="132" rx="2" fill="url(#woodRuler)" stroke="#b45309" stroke-width="1"/>
+            ${rulerTicksSvg(256, 98, 210, 8, 2)}
+            <!-- Reference horizontal dashed line -->
+            <line x1="68" y1="116" x2="256" y2="116" stroke="#64748b" stroke-width="1" stroke-dasharray="4 3"/>
+            <!-- Bending Brushed Steel Rod -->
+            <path d="M68,116 Q160,116 224,${116 + bendPx}" fill="none" stroke="url(#steelV)" stroke-width="9" stroke-linecap="round" filter="url(#dropShadow)"/>
+            <path d="M68,114 Q160,114 224,${114 + bendPx}" fill="none" stroke="#fff" stroke-width="1.8" opacity="0.6"/>
+            <!-- Deflection Arrow -->
+            <line x1="246" y1="116" x2="246" y2="${116 + bendPx}" stroke="#dc2626" stroke-width="1.8"/>
+            <polygon points="246,${116 + bendPx} 243,${110 + bendPx} 249,${110 + bendPx}" fill="#dc2626"/>
+            <text x="242" y="${116 + bendPx/2 + 3}" text-anchor="end" font-size="8.5" font-weight="800" fill="#dc2626">Δx</text>
+            <!-- Weight Hanger & Slotted Masses -->
+            <line x1="224" y1="${116 + bendPx}" x2="224" y2="${162 + bendPx}" stroke="#334155" stroke-width="2"/>
+            <rect x="202" y="${161 + bendPx}" width="44" height="5" rx="2" fill="url(#ironDark)"/>
+            <g filter="url(#dropShadow)">${discs}</g>
+            <text x="224" y="${179 + bendPx}" text-anchor="middle" font-size="9.5" font-weight="800" fill="#1e293b">${c.mass} g</text>
+          </svg>`;
+        setMetrics([
+          { label: 'm', value: `${c.mass} g` },
+          { label: 'Δx', value: `${x.toFixed(3)} cm`, highlight: true },
+          { label: 'L', value: `${c.L} cm` }
+        ]);
+      }
+
+      else if (id === 'archimedes') {
+        const a = appState.archimedes;
+        const V = a.A * a.h;
+        const f = a.rhoTrue * G_CGS * V;
+        const mLiq = (a.mAir * G_CGS - f) / G_CGS;
+        const dipPx = a.h * 9.5;
+        box.innerHTML = `
+          <svg viewBox="0 0 300 280" class="w-full h-full max-w-[300px] max-h-[280px]">
+            ${REAL_DEFS}${benchSvg()}
+            <!-- Tubular Spring Balance (Dynamometer) -->
+            <g filter="url(#dropShadow)">
+              <rect x="134" y="14" width="32" height="68" rx="8" fill="url(#steelH)" stroke="#334155" stroke-width="1.3"/>
+              <rect x="140" y="24" width="20" height="44" rx="3" fill="#fff" stroke="#64748b" stroke-width="0.9"/>
+              <rect x="141" y="${30 + (89 - mLiq)*0.22}" width="18" height="3.5" fill="#dc2626"/>
+              <text x="195" y="48" font-size="11" font-weight="800" fill="#0f172a">${mLiq.toFixed(1)} g</text>
+              <line x1="168" y1="44" x2="188" y2="44" stroke="#64748b" stroke-width="1" stroke-dasharray="2 2"/>
+            </g>
+            <!-- String & Chrome Cylindrical Mass -->
+            <line x1="150" y1="82" x2="150" y2="108" stroke="#334155" stroke-width="2"/>
+            <g filter="url(#dropShadow)">
+              <rect x="126" y="108" width="48" height="62" rx="4" fill="url(#steelH)" stroke="#334155" stroke-width="1.3"/>
+              <ellipse cx="150" cy="108" rx="24" ry="4" fill="#e2e8f0" stroke="#475569" stroke-width="1"/>
+              ${[120,132,144,156].map(y => `<line x1="126" y1="${y}" x2="174" y2="${y}" stroke="#475569" stroke-width="0.7" opacity="0.5"/>`).join('')}
+            </g>
+            <!-- Beaker + Scissor Lab Jack -->
+            <g transform="translate(0, ${-dipPx})">
+              <rect x="92" y="170" width="116" height="72" rx="4" fill="#fff" stroke="#475569" stroke-width="1.8"/>
+              <rect x="94" y="182" width="112" height="58" fill="url(#waterGrad)"/>
+              <ellipse cx="150" cy="182" rx="56" ry="3.5" fill="#bae6fd" stroke="#0284c7" stroke-width="1"/>
+              <rect x="94" y="170" width="112" height="70" fill="url(#glassSheen)"/>
+              <!-- Jack top plate -->
+              <rect x="78" y="242" width="144" height="6" rx="2" fill="url(#ironDark)"/>
+            </g>
+            <!-- Scissor cross legs -->
+            <line x1="88" y1="${248 - dipPx}" x2="212" y2="252" stroke="#334155" stroke-width="4"/>
+            <line x1="212" y1="${248 - dipPx}" x2="88" y2="252" stroke="#475569" stroke-width="4"/>
+            <circle cx="150" cy="${250 - dipPx/2}" r="4" fill="#94a3b8" stroke="#0f172a" stroke-width="1"/>
+            <!-- Jack base -->
+            <rect x="74" y="248" width="152" height="8" rx="3" fill="url(#ironDark)"/>
+          </svg>`;
+        setMetrics([
+          { label: 'h', value: `${a.h} cm` },
+          { label: 'V', value: `${V.toFixed(1)} cm³` },
+          { label: 'f', value: `${f.toFixed(0)}`, highlight: true }
+        ]);
+      }
+
+      else if (id === 'seebeck') {
+        const sb = appState.seebeck;
+        const dT = sb.T - sb.T0;
+        const dV = sb.sTrue * dT;
+        const mercH = 18 + (sb.T - 20) * 3.1;
+        box.innerHTML = `
+          <svg viewBox="0 0 300 280" class="w-full h-full max-w-[300px] max-h-[280px]">
+            ${REAL_DEFS}${benchSvg()}
+            <!-- Electric Hotplate Heater -->
+            <g filter="url(#dropShadow)">
+              <rect x="34" y="220" width="114" height="36" rx="6" fill="url(#ironDark)"/>
+              <rect x="40" y="214" width="102" height="7" rx="3" fill="url(#heaterGlow)"/>
+              <circle cx="122" cy="238" r="8" fill="#475569" stroke="#cbd5e1" stroke-width="1.2"/>
+              <line x1="122" y1="238" x2="127" y2="233" stroke="#fff" stroke-width="1.5"/>
+              <text x="72" y="241" text-anchor="middle" font-size="9" font-weight="700" fill="#fca5a5">سخان حراري</text>
+            </g>
+            <!-- Soft Steam Wisps -->
+            <path d="M72,118 Q68,108 74,98 M92,116 Q96,104 90,94 M110,119 Q106,108 112,100" fill="none" stroke="#94a3b8" stroke-width="1.8" stroke-linecap="round" opacity="${Math.min(0.85, 0.2 + dT * 0.03)}"/>
+            <!-- Borosilicate Beaker with Heated Water -->
+            <rect x="48" y="128" width="86" height="86" rx="4" fill="#fff" stroke="#475569" stroke-width="1.8"/>
+            <rect x="50" y="144" width="82" height="68" fill="url(#hotWaterGrad)"/>
+            <rect x="50" y="128" width="82" height="84" fill="url(#glassSheen)"/>
+            <!-- Glass Mercury Thermometer -->
+            <rect x="69" y="34" width="13" height="156" rx="6.5" fill="#fff" stroke="#334155" stroke-width="1.3" filter="url(#dropShadow)"/>
+            ${[50,70,90,110,130,150,170].map(y => `<line x1="70" y1="${y}" x2="74" y2="${y}" stroke="#334155" stroke-width="0.8"/>`).join('')}
+            <rect x="73" y="${182 - mercH}" width="5" height="${mercH}" fill="#ef4444"/>
+            <circle cx="75.5" cy="184" r="7" fill="#dc2626"/>
+            <!-- Thermocouple Probes & Twisted Leads -->
+            <path d="M104,196 L104,104 C104,88 186,88 186,120 L186,144" fill="none" stroke="#1e293b" stroke-width="2.4"/>
+            <path d="M112,196 L112,110 C112,96 202,96 202,124 L202,144" fill="none" stroke="#dc2626" stroke-width="2.2"/>
+            <!-- Rugged Digital Multimeter (Voltmeter) -->
+            <g filter="url(#dropShadow)">
+              <rect x="176" y="138" width="96" height="118" rx="12" fill="#f59e0b" stroke="#b45309" stroke-width="2"/>
+              <rect x="184" y="146" width="80" height="102" rx="8" fill="url(#ironDark)"/>
+              <rect x="192" y="156" width="64" height="32" rx="4" fill="#064e3b" stroke="#34d399" stroke-width="0.8"/>
+              <text x="224" y="177" text-anchor="middle" font-size="13.5" font-weight="800" fill="#6ee7b7">${dV.toFixed(3)}</text>
+              <circle cx="224" cy="212" r="14" fill="#334155" stroke="#94a3b8" stroke-width="1.2"/>
+              <line x1="224" y1="212" x2="232" y2="204" stroke="#facc15" stroke-width="2.2"/>
+              <circle cx="204" cy="238" r="4" fill="#0f172a" stroke="#cbd5e1" stroke-width="1"/>
+              <circle cx="244" cy="238" r="4" fill="#dc2626" stroke="#cbd5e1" stroke-width="1"/>
+              <text x="224" y="198" text-anchor="middle" font-size="7.5" font-weight="700" fill="#94a3b8">mV</text>
+            </g>
+          </svg>`;
+        setMetrics([
+          { label: 'T', value: `${sb.T.toFixed(1)} °C` },
+          { label: 'ΔT', value: `${dT.toFixed(1)} °C` },
+          { label: 'ΔV', value: `${dV.toFixed(3)} mV`, highlight: true }
+        ]);
+      }
+    }
+
+    function startSphereDrop() {
+      const v = appState.viscosity;
+      if (v.dropping) return;
+      const sp = v.spheres[v.selectedIdx];
+      v.dropping = true; v.dropProgress = 0; v.tLive = 0;
+      document.getElementById('appStatusBadge').textContent = 'يسقط...';
+      const targetT = sp.pdfT;
+      const animDurationMs = Math.max(1000, targetT * 180);
+      const startTime = performance.now();
+
+      function tick(now) {
+        if (!v.dropping) return;
+        const frac = Math.min(1, (now - startTime) / animDurationMs);
+        v.dropProgress = frac;
+        v.tLive = frac * targetT;
+        renderApparatus();
+        if (frac < 1) {
+          appState.animId = requestAnimationFrame(tick);
+        } else {
+          v.dropping = false;
+          document.getElementById('appStatusBadge').textContent = 'تم القياس ✓';
+          const vel = v.L / targetT;
+          const eta = (2 / 9) * (sp.r * sp.r * G_CGS * (v.rho1 - v.rho2)) / vel;
+          const idx = v.rows.findIndex(r => r.label === sp.label);
+          const row = { label: sp.label, r: sp.r, t: targetT, v: vel, eta };
+          if (idx >= 0) v.rows[idx] = row; else v.rows.push(row);
+          renderTable(); renderChart();
+          showToast(`${sp.label}: η = ${eta.toFixed(2)} Poise`);
+        }
+      }
+      appState.animId = requestAnimationFrame(tick);
+    }
+
+    function togglePendulum() {
+      const p = appState.pendulum;
+      if (p.running) { stopAnimations(); renderControls(); return; }
+      p.running = true; p.swings = 0; p.tLive = 0;
+      renderControls();
+      const T = 2 * Math.PI * Math.sqrt(p.L / p.gTrue);
+      const omega = (2 * Math.PI) / T;
+      const startTime = performance.now();
+
+      function tick(now) {
+        if (!p.running) return;
+        const elapsed = ((now - startTime) / 1000) * 4;
+        p.tLive = elapsed;
+        p.swings = Math.min(20, Math.floor(elapsed / T));
+        p.angle = 0.38 * Math.cos(omega * elapsed);
+        renderApparatus();
+        if (p.swings < 20) {
+          appState.animId = requestAnimationFrame(tick);
+        } else {
+          p.running = false;
+          const t20 = T * 20;
+          const idx = p.rows.findIndex(r => r.L === p.L);
+          const row = { L: p.L, t20, T, T2: T * T };
+          if (idx >= 0) p.rows[idx] = row; else p.rows.push(row);
+          p.rows.sort((a, b) => a.L - b.L);
+          renderControls(); renderTable(); renderChart();
+          showToast(`اكتملت 20 اهتزازة`);
+        }
+      }
+      appState.animId = requestAnimationFrame(tick);
+    }
+
+    /* ================= TABLE ================= */
+    function renderTable() {
+      const id = appState.activeId;
+      const thead = document.getElementById('tableHead');
+      const tbody = document.getElementById('tableBody');
+      let count = 0;
+      const delBtn = (idx) => `<button data-del="${idx}" class="text-rose-400 hover:text-rose-700 font-bold px-1.5">✕</button>`;
+
+      if (id === 'spring') {
+        thead.innerHTML = `<tr><th class="py-2">m (g)</th><th>L (cm)</th><th>ΔL (cm)</th><th></th></tr>`;
+        count = appState.spring.rows.length;
+        tbody.innerHTML = count ? appState.spring.rows.map((r, i) =>
+          `<tr><td class="py-1.5 font-bold ltr">${r.m}</td><td class="ltr">${r.L.toFixed(2)}</td><td class="ltr font-bold text-blue-700">${r.dL.toFixed(2)}</td><td>${delBtn(i)}</td></tr>`
+        ).join('') : emptyRow(4);
+      } else if (id === 'viscosity') {
+        thead.innerHTML = `<tr><th class="py-2">الكرة</th><th>r</th><th>t (s)</th><th>v</th><th>η (Poise)</th></tr>`;
+        count = appState.viscosity.rows.length;
+        tbody.innerHTML = count ? appState.viscosity.rows.map(r =>
+          `<tr><td class="py-1.5 font-bold">${r.label}</td><td class="ltr">${r.r}</td><td class="ltr">${r.t.toFixed(2)}</td><td class="ltr">${r.v.toFixed(2)}</td><td class="ltr font-bold text-blue-700">${r.eta.toFixed(2)}</td></tr>`
+        ).join('') : emptyRow(5);
+      } else if (id === 'drops') {
+        const d = appState.drops;
+        thead.innerHTML = `<tr><th class="py-2">السائل</th><th>كأس + 20 قطرة</th><th>20 قطرة</th><th>القطرة</th></tr>`;
+        const rows = [];
+        if (d.waterAdded) rows.push(`<tr><td class="py-1.5 font-bold text-sky-700">ماء</td><td class="ltr">${d.waterTotalM.toFixed(1)} g</td><td class="ltr">0.4 g</td><td class="ltr font-bold">0.02 g</td></tr>`);
+        if (d.keroAdded) rows.push(`<tr><td class="py-1.5 font-bold text-amber-700">كيروسين</td><td class="ltr">${d.keroTotalM.toFixed(1)} g</td><td class="ltr">0.1 g</td><td class="ltr font-bold">0.005 g</td></tr>`);
+        count = rows.length;
+        tbody.innerHTML = count ? rows.join('') : emptyRow(4);
+      } else if (id === 'capillary') {
+        const m = appState.capillary.tubes.filter(t => t.measured);
+        thead.innerHTML = `<tr><th class="py-2">الأنبوبة</th><th>r</th><th>L</th><th>T (dyne/cm)</th></tr>`;
+        count = m.length;
+        tbody.innerHTML = count ? m.map(t =>
+          `<tr><td class="py-1.5 font-bold">${t.name}</td><td class="ltr">${t.r}</td><td class="ltr">${t.L}</td><td class="ltr font-bold text-blue-700">${t.T.toFixed(2)}</td></tr>`
+        ).join('') : emptyRow(4);
+      } else if (id === 'pendulum') {
+        thead.innerHTML = `<tr><th class="py-2">L (cm)</th><th>t₂₀ (s)</th><th>T (s)</th><th>T² (s²)</th><th></th></tr>`;
+        count = appState.pendulum.rows.length;
+        tbody.innerHTML = count ? appState.pendulum.rows.map((r, i) =>
+          `<tr><td class="py-1.5 font-bold ltr">${r.L}</td><td class="ltr">${r.t20.toFixed(2)}</td><td class="ltr">${r.T.toFixed(3)}</td><td class="ltr font-bold text-blue-700">${r.T2.toFixed(4)}</td><td>${delBtn(i)}</td></tr>`
+        ).join('') : emptyRow(5);
+      } else if (id === 'cantilever') {
+        thead.innerHTML = `<tr><th class="py-2">m (g)</th><th>Δx (cm)</th><th></th></tr>`;
+        count = appState.cantilever.rows.length;
+        tbody.innerHTML = count ? appState.cantilever.rows.map((r, i) =>
+          `<tr><td class="py-1.5 font-bold ltr">${r.m}</td><td class="ltr font-bold text-blue-700">${r.x.toFixed(3)}</td><td>${delBtn(i)}</td></tr>`
+        ).join('') : emptyRow(3);
+      } else if (id === 'archimedes') {
+        thead.innerHTML = `<tr><th class="py-2">h</th><th>V (cm³)</th><th>m_liq</th><th>f (dyne)</th><th></th></tr>`;
+        count = appState.archimedes.rows.length;
+        tbody.innerHTML = count ? appState.archimedes.rows.map((r, i) =>
+          `<tr><td class="py-1.5 font-bold ltr">${r.h}</td><td class="ltr">${r.V.toFixed(1)}</td><td class="ltr">${r.mLiq.toFixed(1)}</td><td class="ltr font-bold text-blue-700">${r.f.toFixed(0)}</td><td>${delBtn(i)}</td></tr>`
+        ).join('') : emptyRow(5);
+      } else if (id === 'seebeck') {
+        thead.innerHTML = `<tr><th class="py-2">T (°C)</th><th>ΔT</th><th>ΔV (mV)</th><th></th></tr>`;
+        count = appState.seebeck.rows.length;
+        tbody.innerHTML = count ? appState.seebeck.rows.map((r, i) =>
+          `<tr><td class="py-1.5 font-bold ltr">${r.T.toFixed(1)}</td><td class="ltr">${r.dT.toFixed(1)}</td><td class="ltr font-bold text-blue-700">${r.dV.toFixed(3)}</td><td>${delBtn(i)}</td></tr>`
+        ).join('') : emptyRow(4);
+      }
+
+      tbody.querySelectorAll('[data-del]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const i = Number(btn.dataset.del);
+          appState[id].rows.splice(i, 1);
+          renderTable(); renderChart();
+        });
+      });
+
+      document.getElementById('tableCountBadge').textContent = `${count} قراءة`;
+    }
+
+    function emptyRow(cols) {
+      return `<tr><td colspan="${cols}" class="py-5 text-slate-400">اضغط «+ سجّل القراءة» أو «مثال المذكرة» لعرض البيانات.</td></tr>`;
+    }
+
+    /* ================= CHARTS ================= */
+    function renderChart() {
+      const id = appState.activeId;
+      const meta = getExpMeta(id);
+      if (appState.chart) appState.chart.destroy();
+      const ctx = document.getElementById('expChart').getContext('2d');
+      const hintEl = document.getElementById('graphHint');
+
+      if (id === 'viscosity' || id === 'capillary' || id === 'drops') {
+        let labels = [], data = [], bg = '#2563eb';
+        if (id === 'viscosity') {
+          labels = appState.viscosity.rows.map(r => r.label);
+          data = appState.viscosity.rows.map(r => r.eta);
+        } else if (id === 'capillary') {
+          const m = appState.capillary.tubes.filter(t => t.measured);
+          labels = m.map(t => t.name);
+          data = m.map(t => t.T);
+        } else {
+          bg = ['#0ea5e9', '#f59e0b'];
+          if (appState.drops.waterAdded) { labels.push('ماء'); data.push(71); }
+          if (appState.drops.keroAdded) { labels.push('كيروسين'); data.push(17.75); }
+        }
+        hintEl.textContent = 'هذه التجربة بالتعويض المباشر في القانون (بدون ميل خط مستقيم).';
+        appState.chart = new Chart(ctx, {
+          type: 'bar',
+          data: { labels, datasets: [{ label: meta.yLabel, data, backgroundColor: bg, borderRadius: 6 }] },
+          options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } } }
+        });
+        return;
+      }
+
+      let pts = [];
+      if (id === 'spring') pts = appState.spring.rows.map(r => ({ x: r.dL, y: r.m }));
+      if (id === 'pendulum') pts = appState.pendulum.rows.map(r => ({ x: r.L, y: r.T2 }));
+      if (id === 'cantilever') pts = appState.cantilever.rows.map(r => ({ x: r.m, y: r.x }));
+      if (id === 'archimedes') pts = appState.archimedes.rows.map(r => ({ x: r.V, y: r.f }));
+      if (id === 'seebeck') pts = appState.seebeck.rows.map(r => ({ x: r.dT, y: r.dV }));
+
+      const reg = linReg(pts);
+      const lineData = reg ? [
+        { x: 0, y: Math.max(0, reg.intercept) },
+        { x: Math.max(...pts.map(p => p.x)) * 1.1, y: reg.slope * (Math.max(...pts.map(p => p.x)) * 1.1) + reg.intercept }
+      ] : [];
+
+      hintEl.textContent = reg ? `ميل الخط المستقيم ≈ ${reg.slope.toPrecision(4)}` : 'سجّل قراءتين على الأقل ليظهر الخط المستقيم.';
+
+      appState.chart = new Chart(ctx, {
+        type: 'scatter',
+        data: {
+          datasets: [
+            { label: 'القراءات', data: pts, backgroundColor: '#2563eb', pointRadius: 5 },
+            { label: 'أفضل خط', type: 'line', data: lineData, borderColor: '#ef4444', borderDash: [5, 4], borderWidth: 2, pointRadius: 0, fill: false }
+          ]
+        },
+        options: {
+          responsive: true, maintainAspectRatio: false,
+          scales: {
+            x: { type: 'linear', beginAtZero: true, title: { display: true, text: meta.xLabel, font: { family: 'Cairo', size: 11, weight: 'bold' } } },
+            y: { beginAtZero: true, title: { display: true, text: meta.yLabel, font: { family: 'Cairo', size: 11, weight: 'bold' } } }
+          }
+        }
+      });
+    }
+
+    function loadPdfExample() {
+      const id = appState.activeId;
+      if (id === 'spring') {
+        appState.spring.rows = [
+          { m: 20, L: 10.2, dL: 2.2 }, { m: 40, L: 13.5, dL: 5.5 }, { m: 60, L: 16.2, dL: 8.2 },
+          { m: 80, L: 19.2, dL: 11.2 }, { m: 100, L: 21.5, dL: 13.5 }
+        ];
+        appState.spring.mass = 100;
+      } else if (id === 'viscosity') {
+        const v = appState.viscosity;
+        v.rows = v.spheres.map(sp => {
+          const vel = v.L / sp.pdfT;
+          return { label: sp.label, r: sp.r, t: sp.pdfT, v: vel, eta: (2/9) * (sp.r*sp.r * G_CGS * (v.rho1 - v.rho2)) / vel };
+        });
+      } else if (id === 'drops') {
+        appState.drops.waterAdded = 20; appState.drops.waterTotalM = 23.0;
+        appState.drops.keroAdded = 20; appState.drops.keroTotalM = 22.7;
+      } else if (id === 'capillary') {
+        appState.capillary.tubes.forEach(t => { t.measured = true; t.L = t.pdfL; t.T = (t.L * t.r * G_CGS) / 2; });
+      } else if (id === 'pendulum') {
+        appState.pendulum.rows = [
+          { L: 21, t20: 18.88, T: 0.944, T2: 0.8911 }, { L: 27, t20: 21.55, T: 1.0775, T2: 1.1610 },
+          { L: 33.5, t20: 24.40, T: 1.220, T2: 1.4884 }, { L: 39.9, t20: 26.26, T: 1.313, T2: 1.7239 },
+          { L: 44.5, t20: 28.25, T: 1.4125, T2: 1.9951 }, { L: 49, t20: 29.60, T: 1.480, T2: 2.1904 }
+        ];
+      } else if (id === 'cantilever') {
+        appState.cantilever.rows = [
+          { m: 20, x: 0.4 }, { m: 40, x: 0.6 }, { m: 60, x: 0.8 }, { m: 80, x: 0.9 }, { m: 100, x: 1.1 }
+        ];
+        appState.cantilever.mass = 100;
+      } else if (id === 'archimedes') {
+        appState.archimedes.rows = [
+          { h: 1, V: 15.2, mLiq: 74, wLiq: 72520, f: 9800 }, { h: 2, V: 30.4, mLiq: 60, wLiq: 58800, f: 23520 },
+          { h: 3, V: 45.6, mLiq: 44, wLiq: 43120, f: 39200 }, { h: 4, V: 60.8, mLiq: 28, wLiq: 27440, f: 54880 },
+          { h: 5, V: 76.0, mLiq: 14, wLiq: 13720, f: 68600 }
+        ];
+        appState.archimedes.h = 5;
+      } else if (id === 'seebeck') {
+        appState.seebeck.rows = [
+          { T: 26.0, dT: 0, dV: 0.1 }, { T: 34.6, dT: 8.6, dV: 0.2 }, { T: 35.1, dT: 9.1, dV: 0.3 },
+          { T: 37.5, dT: 11.5, dV: 0.4 }, { T: 40.5, dT: 14.5, dV: 0.5 }, { T: 44.1, dT: 18.1, dV: 0.6 }
+        ];
+        appState.seebeck.T = 44.1;
+      }
+      renderControls(); renderApparatus(); renderTable(); renderChart();
+      showToast('تم تحميل أرقام المذكرة');
+    }
+
+    function clearCurrentExp() {
+      const id = appState.activeId;
+      stopAnimations();
+      if (id === 'spring') { appState.spring.rows = []; appState.spring.mass = 0; }
+      if (id === 'viscosity') { appState.viscosity.rows = []; appState.viscosity.dropProgress = 0; appState.viscosity.tLive = 0; }
+      if (id === 'drops') { appState.drops.waterAdded = 0; appState.drops.keroAdded = 0; appState.drops.waterTotalM = 22.6; appState.drops.keroTotalM = 22.6; }
+      if (id === 'capillary') { appState.capillary.tubes.forEach(t => { t.measured = false; t.L = 0; t.T = 0; }); }
+      if (id === 'pendulum') { appState.pendulum.rows = []; appState.pendulum.swings = 0; appState.pendulum.tLive = 0; }
+      if (id === 'cantilever') { appState.cantilever.rows = []; appState.cantilever.mass = 0; }
+      if (id === 'archimedes') { appState.archimedes.rows = []; appState.archimedes.h = 0; }
+      if (id === 'seebeck') { appState.seebeck.rows = []; appState.seebeck.T = 26; }
+      document.getElementById('feedbackBox').classList.add('hidden');
+      document.getElementById('solutionBox').classList.add('hidden');
+      renderControls(); renderApparatus(); renderTable(); renderChart();
+    }
+
+    function renderSolverInputs() {
+      const meta = getExpMeta(appState.activeId);
+      document.getElementById('solverInputs').innerHTML = `
+        <div>
+          <label class="block text-xs font-bold text-slate-700 mb-1">الناتج (<span class="ltr">${meta.unit}</span>)</label>
+          <input id="solverValInput" type="number" step="any" placeholder="اكتب إجابتك هنا..." class="w-full rounded-xl border border-slate-300 px-3 py-2.5 text-sm ltr focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        </div>`;
+    }
+
+    function getTargetAnswerAndSolution() {
+      const id = appState.activeId;
+      if (id === 'spring') return { ans: 67042.05, text: `Slope ≈ 6.67<br>Y = (6.67 × 980 × 8) / 0.78 = <strong class="text-emerald-300 ltr">67042.05 dyne/cm²</strong>` };
+      if (id === 'viscosity') {
+        const rows = appState.viscosity.rows;
+        const avg = rows.length ? rows.reduce((a, b) => a + b.eta, 0) / rows.length : 27.37;
+        return { ans: avg, text: `η₁=16.09 , η₂=37.59 , η₃=28.44<br>المتوسط ≈ <strong class="text-emerald-300 ltr">${avg.toFixed(2)} Poise</strong>` };
+      }
+      if (id === 'drops') return { ans: 17.753, text: `π·r = (0.02 × 980) / 71 = 0.276<br>T = (0.005 × 980) / 0.276 = <strong class="text-emerald-300 ltr">17.753 dyne/cm</strong>` };
+      if (id === 'capillary') return { ans: 68.83, text: `T₁=45.08 , T₂=95.55 , T₃=65.86<br>T_ave = <strong class="text-emerald-300 ltr">68.83 dyne/cm</strong>` };
+      if (id === 'pendulum') {
+        const reg = linReg(appState.pendulum.rows.map(r => ({ x: r.L, y: r.T2 })));
+        const slope = reg ? reg.slope : 0.0434;
+        const g = (4 * Math.PI * Math.PI) / slope;
+        return { ans: g, text: `Slope ≈ ${slope.toFixed(4)}<br>g = 4π² / ${slope.toFixed(4)} = <strong class="text-emerald-300 ltr">${g.toFixed(2)} cm/s²</strong>` };
+      }
+      if (id === 'cantilever') return { ans: 4.293e10, text: `Slope ≈ 0.013<br>Y = (4×980×25³) / (2×0.013×0.38³) = <strong class="text-emerald-300 ltr">4.293 × 10¹⁰ dyne/cm²</strong>` };
+      if (id === 'archimedes') return { ans: 0.765, text: `Slope ≈ 750<br>ρ = 750 / 980 = <strong class="text-emerald-300 ltr">0.765 g/cm³</strong>` };
+      return { ans: 0.0327, text: `Slope = ΔV / ΔT = <strong class="text-emerald-300 ltr">0.0327 mV/°C</strong>` };
+    }
+
+    function initCheatModal() {
+      document.getElementById('formulaCheatList').innerHTML = EXPERIMENTS.map(e => `
+        <div class="bg-slate-50 border border-slate-200 rounded-xl p-3">
+          <div class="font-bold text-slate-900 mb-0.5">${e.num}. ${e.short}</div>
+          <div class="ltr font-extrabold text-blue-700 text-xs">${e.formula}</div>
+          <div class="text-[11px] text-slate-500 mt-0.5">${e.constantsNote}</div>
+        </div>
+      `).join('');
+      document.getElementById('toggleFormulaBtn').addEventListener('click', () => document.getElementById('formulaModal').classList.remove('hidden'));
+      document.getElementById('closeFormulaModal').addEventListener('click', () => document.getElementById('formulaModal').classList.add('hidden'));
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      initCheatModal();
+      document.querySelectorAll('.subtab').forEach(btn => btn.addEventListener('click', () => setSubTab(btn.dataset.subtab)));
+      document.getElementById('loadPdfExampleBtn').addEventListener('click', loadPdfExample);
+      document.getElementById('clearExpBtn').addEventListener('click', clearCurrentExp);
+
+      document.getElementById('checkBtn').addEventListener('click', () => {
+        const val = parseFloat(document.getElementById('solverValInput').value);
+        if (isNaN(val)) { showToast('اكتب الناتج أولاً'); return; }
+        const target = getTargetAnswerAndSolution();
+        const err = Math.abs(val - target.ans) / Math.abs(target.ans) * 100;
+        const fb = document.getElementById('feedbackBox');
+        if (err <= 10) {
+          fb.className = 'rounded-xl p-3.5 text-xs border bg-emerald-50 border-emerald-200 text-emerald-900';
+          fb.innerHTML = `✅ <strong>ممتاز!</strong> إجابتك صحيحة تقريباً (نسبة الخطأ ${err.toFixed(1)}%).`;
+        } else {
+          fb.className = 'rounded-xl p-3.5 text-xs border bg-amber-50 border-amber-200 text-amber-900';
+          fb.innerHTML = `⚠️ <strong>راجع الحساب:</strong> يوجد فرق ${err.toFixed(1)}%. اضغط «اكشف خطوات الحل» للمقارنة.`;
+        }
+        fb.classList.remove('hidden');
+      });
+
+      document.getElementById('revealBtn').addEventListener('click', () => {
+        const target = getTargetAnswerAndSolution();
+        const sb = document.getElementById('solutionBox');
+        sb.innerHTML = `<div class="font-bold text-sky-300 mb-1">خطوات الحل:</div><div>${target.text}</div>`;
+        sb.classList.remove('hidden');
+      });
+
+      switchExperiment('spring');
+    });
+  </script>
+</body>
+</html>
